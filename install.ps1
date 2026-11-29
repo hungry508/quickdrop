@@ -10,9 +10,29 @@ $src = Split-Path -Parent $MyInvocation.MyCommand.Path
 # not under AppData: packaged apps (e.g. the Claude desktop app) get AppData writes redirected
 $dest = Join-Path $env:USERPROFILE 'QuickDrop'
 
+$nodeDownload = 'https://nodejs.org/zh-tw/download'
+$nodeProblem = $null
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-  Write-Host '找不到 Node.js，請先到 https://nodejs.org 安裝 LTS 版本後再執行一次。' -ForegroundColor Red
-  Read-Host '按 Enter 結束'; exit 1
+  $nodeProblem = '這台電腦還沒安裝 Node.js，快傳需要它才能執行。'
+} else {
+  $nodeVer = (& node --version) -replace '^v', ''
+  $nodeMajor = 0
+  [void][int]::TryParse(($nodeVer -split '\.')[0], [ref]$nodeMajor)
+  if ($nodeMajor -lt 16) { $nodeProblem = "目前的 Node.js 版本是 $nodeVer，太舊了，快傳需要 16 以上（建議安裝最新 LTS 版）。" }
+}
+if ($nodeProblem) {
+  Write-Host ''
+  Write-Host $nodeProblem -ForegroundColor Red
+  Write-Host ''
+  Write-Host '已經幫你打開 Node.js 下載頁面：'
+  Write-Host "  1. 下載「LTS」版本的 Windows 安裝程式（.msi）"
+  Write-Host '  2. 安裝時一路按「Next」即可'
+  Write-Host '  3. 裝好後，再雙擊 install.bat 一次'
+  Write-Host ''
+  Write-Host "（如果瀏覽器沒有自動打開，請手動前往 $nodeDownload）"
+  try { Start-Process $nodeDownload } catch {}
+  if (-not $Yes) { Read-Host '按 Enter 結束' }
+  exit 1
 }
 
 # stop an older running copy so the new files take effect
