@@ -24,22 +24,41 @@
 ## 系統需求
 
 - Windows 10 / 11
-- [Node.js](https://nodejs.org)（LTS 版即可，18 以上）
+- [Node.js](https://nodejs.org) 16 以上（**沒有的話安裝程式會自動用 winget 幫你裝**）
 - 手機：任何有瀏覽器的 iPhone / Android
 
 ## 安裝
 
+### 方法一：下載安裝檔（最簡單）
+
+1. 點這裡下載 👉 **[QuickDrop-Setup.cmd](https://github.com/hungry508/quickdrop/releases/latest/download/QuickDrop-Setup.cmd)**
+2. 雙擊下載好的 `QuickDrop-Setup.cmd`
+   - 如果出現「Windows 已保護您的電腦」，按「其他資訊」→「仍要執行」
+3. 問「開機自動啟動」時建議按 `Y`
+4. 跳出系統管理員視窗時按「是」
+
+它會自動從 GitHub 下載最新版、需要時安裝 Node.js，然後完成安裝。
+
+### 方法二：一行指令
+
+打開 PowerShell，貼上後按 Enter：
+
+```powershell
+irm https://raw.githubusercontent.com/hungry508/quickdrop/main/web-install.ps1 | iex
+```
+
+### 方法三：手動
+
 1. 下載或 clone 這個專案（下載 zip 的話要先**解壓縮**）
 2. 雙擊 `install.bat`
-3. 問「開機自動啟動」時建議按 `Y`
-4. 跳出系統管理員視窗時按「是」，這會新增防火牆規則開放 TCP 8765，讓手機連得進來
 
-安裝程式會：
+### 安裝程式會做什麼
 
+- 沒有 Node.js 時，用 `winget` 自動安裝 Node.js LTS（失敗時會打開下載頁面）
 - 把程式複製到 `%USERPROFILE%\QuickDrop`
 - 在桌面和開始功能表建立「快傳」捷徑
 - （可選）在「啟動」資料夾建立背景服務捷徑
-- 新增名為 `QuickDrop` 的防火牆輸入規則
+- 新增名為 `QuickDrop` 的防火牆輸入規則，開放 TCP 8765 讓手機連得進來（需要按一次系統管理員確認）
 
 > 第一次啟動時如果跳出「Windows 安全性警示」詢問 Node.js 的網路存取，請勾選「私人」和「公用」並按「允許」。
 
@@ -77,6 +96,8 @@
 │   ├── index.html          # 電腦和手機共用的介面（HTML + CSS + JS 單檔）
 │   └── manifest.webmanifest# 加到主畫面用的 Web App Manifest
 ├── QuickDrop.vbs           # 啟動器：背景啟動伺服器，再用 Edge App 模式開視窗
+├── QuickDrop-Setup.cmd     # 單檔安裝程式（放在 Releases 給人下載）
+├── web-install.ps1         # 線上安裝：下載最新版並執行 install.ps1
 ├── install.bat / .ps1      # 安裝程式
 ├── uninstall.bat / .ps1    # 解除安裝程式
 └── 使用說明.txt             # 給一般使用者的簡易說明

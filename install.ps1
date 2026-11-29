@@ -4,30 +4,44 @@
 #   2. 在桌面建立「快傳」捷徑
 #   3. （可選）開機自動在背景啟動，手機隨時連得上
 #   4. 新增防火牆規則，允許手機連到 port 8765（會跳出系統管理員確認）
-param([switch]$Yes)
+param([switch]$Yes, [switch]$NoAutoNode)
 $ErrorActionPreference = 'Stop'
 $src = Split-Path -Parent $MyInvocation.MyCommand.Path
 # not under AppData: packaged apps (e.g. the Claude desktop app) get AppData writes redirected
 $dest = Join-Path $env:USERPROFILE 'QuickDrop'
 
 $nodeDownload = 'https://nodejs.org/zh-tw/download'
-$nodeProblem = $null
-if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-  $nodeProblem = '這台電腦還沒安裝 Node.js，快傳需要它才能執行。'
-} else {
+function Get-NodeProblem {
+  if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+    return '這台電腦還沒安裝 Node.js，快傳需要它才能執行。'
+  }
   $nodeVer = (& node --version) -replace '^v', ''
   $nodeMajor = 0
   [void][int]::TryParse(($nodeVer -split '\.')[0], [ref]$nodeMajor)
-  if ($nodeMajor -lt 16) { $nodeProblem = "目前的 Node.js 版本是 $nodeVer，太舊了，快傳需要 16 以上（建議安裝最新 LTS 版）。" }
+  if ($nodeMajor -lt 16) { return "目前的 Node.js 版本是 $nodeVer，太舊了，快傳需要 16 以上。" }
+  return $null
 }
+$nodeProblem = Get-NodeProblem
+
+# try to install / upgrade Node.js automatically with winget (built into Windows 10/11)
+if ($nodeProblem -and -not $NoAutoNode -and (Get-Command winget -ErrorAction SilentlyContinue)) {
+  Write-Host $nodeProblem -ForegroundColor Yellow
+  Write-Host '正在自動安裝 Node.js LTS（約 1～3 分鐘，若跳出系統管理員視窗請按「是」）...'
+  & winget install --id OpenJS.NodeJS.LTS -e --silent --accept-package-agreements --accept-source-agreements
+  # pick up the new PATH without reopening the window
+  $env:PATH = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+  $nodeProblem = Get-NodeProblem
+  if (-not $nodeProblem) { Write-Host "Node.js 安裝完成（$(& node --version)）" -ForegroundColor Green }
+}
+
 if ($nodeProblem) {
   Write-Host ''
   Write-Host $nodeProblem -ForegroundColor Red
   Write-Host ''
-  Write-Host '已經幫你打開 Node.js 下載頁面：'
+  Write-Host '無法自動安裝，已經幫你打開 Node.js 下載頁面：'
   Write-Host "  1. 下載「LTS」版本的 Windows 安裝程式（.msi）"
   Write-Host '  2. 安裝時一路按「Next」即可'
-  Write-Host '  3. 裝好後，再雙擊 install.bat 一次'
+  Write-Host '  3. 裝好後，再執行一次快傳安裝程式'
   Write-Host ''
   Write-Host "（如果瀏覽器沒有自動打開，請手動前往 $nodeDownload）"
   try { Start-Process $nodeDownload } catch {}
