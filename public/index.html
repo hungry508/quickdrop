@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>快傳</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-64.png">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="快傳">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#4f46e5">
+<style>
+:root {
+  --bg: #f4f5fa; --card: #ffffff; --text: #1d2030; --muted: #6b7084; --line: #e3e5ee;
+  --accent: #4f46e5; --accent-2: #0ea5a4; --accent-soft: #eceafd; --mine: #e9e7ff; --danger: #d6365a;
+  --ok: #16a34a; --warn: #d97706; --shadow: 0 1px 2px rgba(20,22,40,.06), 0 4px 16px rgba(20,22,40,.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12131a; --card: #1c1e28; --text: #e8e9f0; --muted: #9a9db0; --line: #2c2f3d;
+    --accent: #8b85ff; --accent-2: #2dd4bf; --accent-soft: #272648; --mine: #2a2852; --danger: #ff6b8a;
+    --ok: #4ade80; --warn: #fbbf24; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25);
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg); color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+.wrap { max-width: 720px; margin: 0 auto; padding: 12px 14px calc(24px + env(safe-area-inset-bottom)); }
+header { display: flex; align-items: center; gap: 10px; padding: calc(4px + env(safe-area-inset-top)) 0 10px; }
+header img { width: 30px; height: 30px; border-radius: 8px; }
+header h1 { font-size: 19px; margin: 0; font-weight: 700; letter-spacing: .5px; }
+.status { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted);
+  background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; max-width: 60%; }
+.status span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); flex: none; }
+.dot.on { background: var(--ok); } .dot.off { background: var(--danger); }
+.iconbtn { border: 1px solid var(--line); background: var(--card); border-radius: 10px; width: 34px; height: 34px;
+  display: grid; place-items: center; flex: none; }
+.iconbtn svg { width: 18px; height: 18px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+
+/* pairing panel (computer only) */
+#pair { padding: 14px; margin-bottom: 12px; display: none; gap: 14px; align-items: center; }
+#pair.show { display: flex; }
+#qr { background: #fff; padding: 8px; border-radius: 10px; width: 156px; height: 156px; flex: none; display: grid; place-items: center; }
+#qr img, #qr canvas { width: 140px !important; height: 140px !important; }
+#pair h2 { margin: 0 0 4px; font-size: 15px; }
+#pair p { margin: 0 0 6px; color: var(--muted); font-size: 13px; }
+.url { font-family: ui-monospace, Consolas, monospace; font-size: 15px; font-weight: 600; color: var(--accent); word-break: break-all; }
+#altIps { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.btn { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 6px 12px; font-size: 13px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+@media (max-width: 460px) { #pair.show { flex-direction: column; align-items: stretch; text-align: center; } #qr { margin: 0 auto; } .row { justify-content: center; } }
+
+/* composer */
+#composer { padding: 10px; margin-bottom: 12px; }
+#text { width: 100%; border: 0; outline: 0; resize: none; background: transparent; color: var(--text);
+  font: inherit; font-size: 16px; min-height: 64px; max-height: 40vh; padding: 4px 6px; }
+.bar { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+.bar .hint { color: var(--muted); font-size: 12px; flex: 1; }
+#pick { display: flex; align-items: center; gap: 6px; border: 1px dashed var(--accent); color: var(--accent);
+  background: var(--accent-soft); border-radius: 10px; padding: 8px 12px; font-weight: 600; font-size: 14px; }
+#send { background: var(--accent); color: #fff; border: 0; border-radius: 10px; padding: 8px 18px; font-weight: 700; font-size: 14px; }
+#send:disabled { opacity: .45; cursor: default; }
+#file { display: none; }
+
+#uploads:empty { display: none; }
+#uploads { margin-bottom: 12px; padding: 8px 12px; display: grid; gap: 8px; }
+.up { font-size: 13px; }
+.up .n { display: flex; justify-content: space-between; gap: 8px; }
+.up .n span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prog { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+.prog i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .15s; }
+
+/* feed */
+.feedhead { display: flex; align-items: center; justify-content: space-between; margin: 4px 2px 8px; color: var(--muted); font-size: 13px; }
+.linkbtn { border: 0; background: none; color: var(--muted); font-size: 13px; padding: 2px 4px; }
+#feed { display: grid; gap: 10px; }
+.empty { text-align: center; color: var(--muted); padding: 36px 10px; font-size: 14px; }
+.item { padding: 10px 12px; position: relative; max-width: 92%; justify-self: start; min-width: 0; }
+.item.mine { justify-self: end; background: var(--mine); border-color: transparent; }
+.item.new { animation: pop .35s ease; }
+@keyframes pop { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
+.meta { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; margin-bottom: 4px; padding-right: 22px; }
+.del { position: absolute; top: 6px; right: 6px; border: 0; background: none; color: var(--muted); width: 24px; height: 24px; border-radius: 6px; font-size: 16px; line-height: 1; }
+.del:hover { background: var(--line); }
+.txt { white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; font-size: 15px; }
+.txt a { color: var(--accent); }
+.actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.actions .btn { padding: 5px 12px; text-decoration: none; color: var(--text); display: inline-flex; align-items: center; }
+.actions .btn.primary { color: #fff; }
+.file { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ficon { width: 42px; height: 42px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center;
+  font-size: 11px; font-weight: 800; flex: none; text-transform: uppercase; }
+.fname { font-weight: 600; word-break: break-all; }
+.fsize { color: var(--muted); font-size: 12px; }
+.thumb { display: block; max-width: 100%; max-height: 260px; border-radius: 10px; margin-bottom: 8px; background: var(--line); }
+
+/* drop overlay */
+#drop { position: fixed; inset: 0; background: color-mix(in srgb, var(--accent) 18%, transparent); backdrop-filter: blur(2px);
+  display: none; place-items: center; z-index: 50; pointer-events: none; }
+#drop.show { display: grid; }
+#drop div { background: var(--card); border: 2px dashed var(--accent); border-radius: 20px; padding: 28px 36px; font-size: 18px; font-weight: 700; color: var(--accent); }
+
+#toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px); opacity: 0;
+  background: var(--text); color: var(--bg); padding: 8px 16px; border-radius: 999px; font-size: 14px; transition: .2s; pointer-events: none; z-index: 60; }
+#toast.show { opacity: 1; transform: translateX(-50%); }
+
+/* add-to-home tip (phone) */
+#tip { padding: 12px 14px; margin-bottom: 12px; font-size: 13px; display: none; }
+#tip.show { display: block; }
+#tip b { color: var(--accent); }
+
+dialog { border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--text); padding: 18px; width: min(360px, 92vw); }
+dialog::backdrop { background: rgba(0,0,0,.35); }
+dialog h3 { margin: 0 0 10px; font-size: 16px; }
+dialog input { width: 100%; font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+dialog label { font-size: 13px; color: var(--muted); display: block; margin: 12px 0 4px; }
+dialog .row { justify-content: flex-end; margin-top: 16px; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--text) !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="/icon-180.png" alt="">
+    <h1>快傳</h1>
+    <div class="status" id="status"><i class="dot" id="dot"></i><span id="statusText">連線中…</span></div>
+    <button class="iconbtn" id="settingsBtn" title="設定" aria-label="設定">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </header>
+
+  <section class="card" id="pair">
+    <div id="qr"></div>
+    <div>
+      <h2>手機掃描 QR Code 連線</h2>
+      <p>手機與電腦需在同一個網路（例如電腦連上手機熱點）。打開後在手機上「加到主畫面」，之後點圖示就能直接用。</p>
+      <div class="url" id="phoneUrl">—</div>
+      <div id="altIps"></div>
+      <div class="row">
+        <button class="btn" id="copyUrl">複製網址</button>
+        <button class="btn" id="openFolder">開啟收件資料夾</button>
+        <button class="btn" id="hidePair">收起</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="tip">
+    📌 <b>加到主畫面，之後一鍵打開：</b><br>
+    <span id="tipText"></span>
+    <div class="row" style="justify-content:flex-end"><button class="btn" id="tipClose">知道了</button></div>
+  </section>
+
+  <section class="card" id="composer">
+    <textarea id="text" placeholder="輸入文字，或把檔案拖進來 / 貼上…" rows="3"></textarea>
+    <div class="bar">
+      <button id="pick" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+        傳檔案
+      </button>
+      <span class="hint" id="hint"></span>
+      <button id="send" disabled>傳送</button>
+    </div>
+    <input type="file" id="file" multiple>
+  </section>
+
+  <section class="card" id="uploads"></section>
+
+  <div class="feedhead"><span id="count"></span>
+    <span><button class="linkbtn" id="showPair" hidden>手機連線資訊</button><button class="linkbtn" id="clearAll">清空紀錄</button></span>
+  </div>
+  <div id="feed"></div>
+</div>
+
+<div id="drop"><div>放開即可傳送 📤</div></div>
+<div id="toast"></div>
+
+<dialog id="settings">
+  <h3>設定</h3>
+  <label for="nameInput">這台裝置的名稱</label>
+  <input id="nameInput" maxlength="30">
+  <label class="check" id="notifyRow"><input type="checkbox" id="notifyChk" style="width:auto"> 收到新東西時跳出通知</label>
+  <label class="check"><input type="checkbox" id="autoDlChk" style="width:auto"> 收到檔案時自動下載</label>
+  <div class="row">
+    <button class="btn" id="cancelSettings">取消</button>
+    <button class="btn primary" id="saveSettings">儲存</button>
+  </div>
+</dialog>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+const ua = navigator.userAgent;
+const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isAndroid = /Android/i.test(ua);
+const isPhone = isIOS || isAndroid;
+const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+let myId = store.get('qd-id');
+if (!myId) { myId = Math.random().toString(36).slice(2) + Date.now().toString(36); store.set('qd-id', myId); }
+let myName = store.get('qd-name', isLocal ? '電腦' : isIOS ? 'iPhone' : isAndroid ? '手機' : '裝置');
+let notifyOn = store.get('qd-notify', isLocal ? '1' : '0') === '1';
+let autoDl = store.get('qd-autodl', '0') === '1';
+
+let items = [];
+let es = null;
+let devices = [];
+let unread = 0;
+let pairManual = false;
+
+// ---------- helpers ----------
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null) e.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) e.append(k);
+  return e;
+}
+function fmtSize(n) {
+  if (n < 1024) return n + ' B';
+  const u = ['KB', 'MB', 'GB', 'TB']; let i = -1;
+  do { n /= 1024; i++; } while (n >= 1024 && i < u.length - 1);
+  return n.toFixed(n < 10 ? 1 : 0) + ' ' + u[i];
+}
+function fmtTime(t) {
+  const d = new Date(t), now = new Date();
+  const hm = d.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
+  return d.toDateString() === now.toDateString() ? hm : `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
+}
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+async function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try { await navigator.clipboard.writeText(text); return true; } catch {}
+  }
+  const ta = el('textarea', { readonly: '' });
+  ta.value = text; ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+  document.body.append(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, text.length);
+  let ok = false; try { ok = document.execCommand('copy'); } catch {}
+  ta.remove(); return ok;
+}
+function linkify(text) {
+  const frag = document.createDocumentFragment();
+  const re = /\bhttps?:\/\/[^\s<>"']+/gi; let last = 0, m;
+  while ((m = re.exec(text))) {
+    frag.append(text.slice(last, m.index));
+    frag.append(el('a', { href: m[0], target: '_blank', rel: 'noopener' }, m[0]));
+    last = m.index + m[0].length;
+  }
+  frag.append(text.slice(last));
+  return frag;
+}
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts);
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+// ---------- rendering ----------
+function renderItem(it, isNew) {
+  const mine = it.fromId === myId;
+  const card = el('article', { class: 'card item' + (mine ? ' mine' : '') + (isNew ? ' new' : ''), 'data-id': it.id });
+  card.append(el('div', { class: 'meta' }, `${mine ? '我' : it.from} · ${fmtTime(it.time)}`));
+  card.append(el('button', { class: 'del', title: '從紀錄移除', 'aria-label': '移除', onclick: () => removeItem(it.id) }, '×'));
+
+  if (it.type === 'text') {
+    card.append(el('div', { class: 'txt' }, linkify(it.text)));
+    card.append(el('div', { class: 'actions' },
+      el('button', { class: 'btn primary', onclick: async () => toast(await copyText(it.text) ? '已複製 ✓' : '複製失敗，請長按文字手動複製') }, '複製')));
+  } else {
+    const href = `/files/${it.id}`;
+    if (/^image\/(png|jpe?g|gif|webp|bmp)/.test(it.mime || '')) {
+      card.append(el('a', { href: href + '?inline', target: '_blank' }, el('img', { class: 'thumb', src: href + '?inline', loading: 'lazy', alt: it.name })));
+    }
+    const ext = (it.name.split('.').pop() || '').slice(0, 4);
+    card.append(el('div', { class: 'file' },
+      el('div', { class: 'ficon' }, it.name.includes('.') ? ext : 'FILE'),
+      el('div', {}, el('div', { class: 'fname' }, it.name), el('div', { class: 'fsize' }, fmtSize(it.size)))));
+    const actions = el('div', { class: 'actions' });
+    if (isLocal) {
+      actions.append(el('button', { class: 'btn primary', onclick: () => api(`/api/reveal/${it.id}`, { method: 'POST' }).catch(() => toast('找不到檔案')) }, '在資料夾中顯示'));
+      actions.append(el('a', { class: 'btn', href: href + '?inline', target: '_blank' }, '開啟'));
+    } else {
+      actions.append(el('a', { class: 'btn primary', href, download: it.name }, '下載'));
+      actions.append(el('a', { class: 'btn', href: href + '?inline', target: '_blank' }, '預覽'));
+    }
+    card.append(actions);
+  }
+  return card;
+}
+function renderAll() {
+  const feed = $('#feed'); feed.textContent = '';
+  if (!items.length) {
+    feed.append(el('div', { class: 'empty' }, isLocal ? '還沒有東西。拖曳檔案到視窗，或輸入文字傳給手機。' : '還沒有東西。選檔案或輸入文字傳給電腦。'));
+  }
+  for (let i = items.length - 1; i >= 0; i--) feed.append(renderItem(items[i], false));
+  $('#count').textContent = items.length ? `共 ${items.length} 筆` : '';
+}
+function addToFeed(it) {
+  if (items.some(x => x.id === it.id)) return;
+  items.push(it);
+  const feed = $('#feed');
+  const empty = feed.querySelector('.empty'); if (empty) empty.remove();
+  feed.prepend(renderItem(it, true));
+  $('#count').textContent = `共 ${items.length} 筆`;
+}
+async function loadItems() {
+  try { items = await api('/api/items'); renderAll(); } catch {}
+}
+async function removeItem(id) {
+  try { await api(`/api/items/${id}`, { method: 'DELETE' }); } catch { toast('移除失敗'); }
+}
+
+// ---------- status / presence ----------
+function setStatus(state) {
+  const dot = $('#dot'), txt = $('#statusText');
+  dot.className = 'dot' + (state === 'on' ? ' on' : state === 'off' ? ' off' : '');
+  if (state === 'off') { txt.textContent = isLocal ? '服務未啟動' : '連不到電腦，重試中…'; return; }
+  if (state !== 'on') { txt.textContent = '連線中…'; return; }
+  const others = devices.filter(d => d.id !== myId);
+  if (isLocal) {
+    const remote = others.filter(d => !d.local);
+    txt.textContent = remote.length ? `已連線：${remote.map(d => d.name).join('、')}` : '等待手機連線';
+    dot.className = 'dot' + (remote.length ? ' on' : '');
+    if (!pairManual) togglePair(!remote.length); // auto: show QR until a phone connects
+  } else {
+    txt.textContent = '已連線到電腦';
+  }
+}
+
+// ---------- realtime ----------
+function connect() {
+  if (es) es.close();
+  setStatus('wait');
+  es = new EventSource(`/api/events?id=${encodeURIComponent(myId)}&name=${encodeURIComponent(myName)}`);
+  es.onopen = () => { loadItems(); };
+  es.onerror = () => setStatus('off');
+  es.onmessage = e => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === 'add') {
+      addToFeed(msg.item);
+      if (msg.item.fromId !== myId) onIncoming(msg.item);
+    } else if (msg.type === 'remove') {
+      items = items.filter(i => i.id !== msg.id);
+      const c = document.querySelector(`[data-id="${msg.id}"]`); if (c) c.remove();
+      if (!items.length) renderAll(); else $('#count').textContent = `共 ${items.length} 筆`;
+    } else if (msg.type === 'clear') {
+      items = []; renderAll();
+    } else if (msg.type === 'presence') {
+      devices = msg.devices; setStatus('on');
+    }
+  };
+}
+function onIncoming(it) {
+  const label = it.type === 'text' ? it.text.slice(0, 80) : `📎 ${it.name}`;
+  if (document.hidden || !document.hasFocus()) {
+    unread++; document.title = `(${unread}) 快傳`;
+    if (notifyOn && 'Notification' in window && Notification.permission === 'granted') {
+      try { const n = new Notification(`來自 ${it.from}`, { body: label, icon: '/icon-180.png', tag: it.id }); n.onclick = () => { window.focus(); n.close(); }; } catch {}
+    }
+  } else {
+    toast(it.type === 'text' ? '收到文字' : `收到檔案：${it.name}`);
+  }
+  if (autoDl && it.type === 'file' && !isLocal) {
+    const a = el('a', { href: `/files/${it.id}`, download: it.name }); document.body.append(a); a.click(); a.remove();
+  }
+}
+function clearUnread() { unread = 0; document.title = '快傳'; }
+window.addEventListener('focus', clearUnread);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  clearUnread();
+  if (!es || es.readyState === EventSource.CLOSED) connect(); else loadItems();
+});
+
+// ---------- sending ----------
+const textEl = $('#text'), sendBtn = $('#send');
+function autoGrow() { textEl.style.height = 'auto'; textEl.style.height = Math.min(textEl.scrollHeight, innerHeight * 0.4) + 'px'; }
+textEl.addEventListener('input', () => { sendBtn.disabled = !textEl.value.trim(); autoGrow(); store.set('qd-draft', textEl.value); });
+textEl.value = store.get('qd-draft', ''); sendBtn.disabled = !textEl.value.trim();
+textEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !isPhone) { e.preventDefault(); sendText(); }
+});
+$('#hint').textContent = isPhone ? '' : 'Enter 送出 · Shift+Enter 換行 · Ctrl+V 可貼上檔案';
+sendBtn.onclick = sendText;
+async function sendText() {
+  const text = textEl.value;
+  if (!text.trim()) return;
+  sendBtn.disabled = true;
+  try {
+    await api('/api/text', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, from: myName, fromId: myId }) });
+    textEl.value = ''; store.set('qd-draft', ''); autoGrow();
+  } catch { toast('傳送失敗，請確認連線'); sendBtn.disabled = false; }
+}
+
+const queue = []; let uploading = false;
+function enqueue(files) {
+  for (const f of files) {
+    const row = el('div', { class: 'up' }, el('div', { class: 'n' }, el('span', {}, f.name), el('span', {}, '等待中')), el('div', { class: 'prog' }, el('i')));
+    $('#uploads').append(row);
+    queue.push({ f, row });
+  }
+  pump();
+}
+async function pump() {
+  if (uploading) return; uploading = true;
+  while (queue.length) {
+    const { f, row } = queue.shift();
+    const ok = await uploadOne(f, row);
+    if (ok) row.remove();
+    else { row.querySelector('.n span:last-child').textContent = '失敗'; setTimeout(() => row.remove(), 4000); toast(`「${f.name}」傳送失敗`); }
+  }
+  uploading = false;
+}
+function uploadOne(file, row) {
+  return new Promise(resolve => {
+    const bar = row.querySelector('i'), stat = row.querySelector('.n span:last-child');
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/upload');
+    xhr.setRequestHeader('X-Filename', encodeURIComponent(file.name || 'file'));
+    xhr.setRequestHeader('X-From', encodeURIComponent(myName));
+    xhr.setRequestHeader('X-From-Id', encodeURIComponent(myId));
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    const t0 = performance.now();
+    xhr.upload.onprogress = e => {
+      if (!e.lengthComputable) return;
+      const pct = e.loaded / e.total * 100; bar.style.width = pct + '%';
+      const secs = (performance.now() - t0) / 1000;
+      stat.textContent = `${Math.floor(pct)}% · ${fmtSize(e.loaded / Math.max(secs, 0.1))}/s`;
+    };
+    xhr.onload = () => resolve(xhr.status >= 200 && xhr.status < 300);
+    xhr.onerror = xhr.onabort = () => resolve(false);
+    xhr.send(file);
+  });
+}
+$('#pick').onclick = () => $('#file').click();
+$('#file').onchange = e => { if (e.target.files.length) enqueue([...e.target.files]); e.target.value = ''; };
+
+// paste files / screenshots
+document.addEventListener('paste', e => {
+  const files = [...(e.clipboardData?.files || [])];
+  if (!files.length) return;
+  e.preventDefault();
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+  enqueue(files.map((f, i) => (/^image\.\w+$/.test(f.name) ? new File([f], `貼上圖片-${stamp}${i ? '-' + i : ''}.${f.name.split('.').pop()}`, { type: f.type }) : f)));
+});
+
+// drag & drop anywhere
+let dragDepth = 0;
+const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
+addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; $('#drop').classList.add('show'); });
+addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
+addEventListener('dragleave', e => { if (!hasFiles(e)) return; if (--dragDepth <= 0) { dragDepth = 0; $('#drop').classList.remove('show'); } });
+addEventListener('drop', e => {
+  if (!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; $('#drop').classList.remove('show');
+  const files = [...e.dataTransfer.files].filter(f => f.size > 0 || f.type);
+  if (files.length) enqueue(files); else toast('不支援直接拖資料夾，請先壓縮成 zip');
+});
+
+$('#clearAll').onclick = async () => {
+  if (!items.length || !confirm('清空所有紀錄？（已收到的檔案不會被刪除）')) return;
+  try { await api('/api/items', { method: 'DELETE' }); } catch { toast('清空失敗'); }
+};
+
+// ---------- computer-only: pairing panel ----------
+function togglePair(show) {
+  $('#pair').classList.toggle('show', show);
+  $('#showPair').hidden = show || !isLocal;
+}
+async function initPair() {
+  if (!isLocal) return;
+  $('#notifyRow').hidden = false;
+  const info = await api('/api/info');
+  const addrs = info.addresses;
+  if (!addrs.length) {
+    $('#phoneUrl').textContent = '找不到網路，請先連上手機熱點或 Wi-Fi';
+  } else {
+    const url = `http://${addrs[0].address}:${info.port}/`;
+    $('#phoneUrl').textContent = url;
+    $('#copyUrl').onclick = async () => toast(await copyText(url) ? '已複製網址' : '複製失敗');
+    $('#altIps').textContent = addrs.length > 1 ? '連不上？試試：' + addrs.slice(1).map(a => `${a.address}（${a.name}）`).join('、') : '';
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+    s.onload = () => { $('#qr').textContent = ''; new QRCode($('#qr'), { text: url, width: 280, height: 280, correctLevel: QRCode.CorrectLevel.M }); };
+    s.onerror = () => { $('#qr').innerHTML = '<span style="color:#666;font-size:12px;padding:8px;text-align:center">（離線無法產生 QR Code，請在手機手動輸入下方網址）</span>'; };
+    document.head.append(s);
+  }
+  $('#openFolder').onclick = () => api('/api/open-folder', { method: 'POST' });
+  $('#hidePair').onclick = () => { pairManual = true; togglePair(false); };
+  $('#showPair').onclick = () => { pairManual = true; togglePair(true); };
+}
+
+// ---------- phone: add-to-home tip ----------
+if (isPhone && !isStandalone && store.get('qd-tip-done') !== '1') {
+  $('#tipText').textContent = isIOS
+    ? '用 Safari 打開此頁 → 點下方「分享」按鈕 → 「加入主畫面」。之後從主畫面的「快傳」圖示打開即可。'
+    : '點 Chrome 右上角「⋮」→「加到主畫面」（或「安裝應用程式」）。之後從主畫面的「快傳」圖示打開即可。';
+  $('#tip').classList.add('show');
+}
+$('#tipClose').onclick = () => { store.set('qd-tip-done', '1'); $('#tip').classList.remove('show'); };
+
+// ---------- settings ----------
+const dlg = $('#settings');
+$('#notifyRow').hidden = !isLocal;
+$('#settingsBtn').onclick = () => {
+  $('#nameInput').value = myName; $('#notifyChk').checked = notifyOn; $('#autoDlChk').checked = autoDl;
+  $('#autoDlChk').closest('label').hidden = isLocal; // computer already saves everything to the folder
+  dlg.showModal();
+};
+$('#cancelSettings').onclick = () => dlg.close();
+$('#saveSettings').onclick = async () => {
+  const n = $('#nameInput').value.trim() || myName;
+  const changed = n !== myName;
+  myName = n; store.set('qd-name', n);
+  notifyOn = $('#notifyChk').checked; store.set('qd-notify', notifyOn ? '1' : '0');
+  autoDl = $('#autoDlChk').checked; store.set('qd-autodl', autoDl ? '1' : '0');
+  if (notifyOn && 'Notification' in window && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch {} }
+  dlg.close();
+  if (changed) connect();
+  toast('已儲存');
+};
+// ask for notification permission on the computer after the first click
+if (isLocal && notifyOn && 'Notification' in window && Notification.permission === 'default') {
+  addEventListener('click', () => { try { Notification.requestPermission(); } catch {} }, { once: true });
+}
+
+// ---------- go ----------
+renderAll();
+initPair().catch(() => {});
+connect();
+autoGrow();
+</script>
+</body>
+</html>
