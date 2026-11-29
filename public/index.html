@@ -7,10 +7,9 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-64.png">
 <link rel="apple-touch-icon" href="/icon-180.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
+<!-- no apple-mobile-web-app-capable: on iPhone/iPad the home-screen icon must open in Safari,
+     because standalone web apps there can only preview files, not download them -->
 <meta name="apple-mobile-web-app-title" content="快傳">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#4f46e5">
 <style>
 :root {
@@ -245,9 +244,9 @@ function fmtTime(t) {
   return d.toDateString() === now.toDateString() ? hm : `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
 }
 let toastTimer;
-function toast(msg) {
+function toast(msg, ms = 1800) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms);
 }
 async function copyText(text) {
   if (navigator.clipboard && window.isSecureContext) {
@@ -301,7 +300,10 @@ function renderItem(it, isNew) {
       actions.append(el('button', { class: 'btn primary', onclick: () => api(`/api/reveal/${it.id}`, { method: 'POST' }).catch(() => toast('找不到檔案')) }, '在資料夾中顯示'));
       actions.append(el('a', { class: 'btn', href: href + '?inline', target: '_blank' }, '開啟'));
     } else {
-      actions.append(el('a', { class: 'btn primary', href, download: it.name }, '下載'));
+      actions.append(el('a', {
+        class: 'btn primary', href, download: it.name,
+        onclick: () => { if (isIOS) toast(/^image\//.test(it.mime || '') ? '存到「檔案」App →「下載項目」；要存進相簿請長按圖片 →「加入照片」' : '存到「檔案」App →「下載項目」', 4000); },
+      }, '下載'));
       actions.append(el('a', { class: 'btn', href: href + '?inline', target: '_blank' }, '預覽'));
     }
     card.append(actions);
@@ -511,9 +513,15 @@ async function initPair() {
 }
 
 // ---------- phone: add-to-home tip ----------
-if (isPhone && !isStandalone && store.get('qd-tip-done') !== '1') {
+if (isIOS && isStandalone) {
+  // icon added by an older version: it opens full-screen, where iOS can't download files
+  $('#tip').querySelector('b').textContent = '這個圖示是舊版，無法下載檔案：';
+  $('#tipText').textContent = '請長按主畫面上的「快傳」圖示 →「移除 App」，再用 Safari 打開這個網址 → 分享 →「加入主畫面」重新加入一次。';
+  $('#tipClose').hidden = true;
+  $('#tip').classList.add('show');
+} else if (isPhone && !isStandalone && store.get('qd-tip-done') !== '1') {
   $('#tipText').textContent = isIOS
-    ? '用 Safari 打開此頁 → 點下方「分享」按鈕 → 「加入主畫面」。之後從主畫面的「快傳」圖示打開即可。'
+    ? '用 Safari 打開此頁 → 點「分享」按鈕 → 「加入主畫面」。之後從主畫面的「快傳」圖示打開即可。下載的檔案會在「檔案」App →「下載項目」。'
     : '點 Chrome 右上角「⋮」→「加到主畫面」（或「安裝應用程式」）。之後從主畫面的「快傳」圖示打開即可。';
   $('#tip').classList.add('show');
 }

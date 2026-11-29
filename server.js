@@ -229,7 +229,14 @@ async function handle(req, res) {
   const m = req.method;
 
   if (m === 'GET' && (p === '/' || p === '/index.html')) return serveStatic(res, path.join(PUBLIC_DIR, 'index.html'));
-  if (m === 'GET' && p === '/manifest.webmanifest') return serveStatic(res, path.join(PUBLIC_DIR, 'manifest.webmanifest'));
+  if (m === 'GET' && p === '/manifest.webmanifest') {
+    // iPhone / iPad (iPadOS reports itself as "Macintosh") cannot download files from a
+    // home-screen web app in standalone mode, so on Apple devices the icon opens in Safari.
+    const manifest = JSON.parse(await fsp.readFile(path.join(PUBLIC_DIR, 'manifest.webmanifest'), 'utf8'));
+    if (/iPhone|iPad|iPod|Macintosh/i.test(req.headers['user-agent'] || '')) manifest.display = 'browser';
+    res.writeHead(200, { 'Content-Type': 'application/manifest+json', 'Cache-Control': 'no-cache', Vary: 'User-Agent' });
+    return res.end(JSON.stringify(manifest));
+  }
   if (m === 'GET' && ICONS[p]) { res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'max-age=86400' }); return res.end(ICONS[p]); }
   if (m === 'GET' && p === '/favicon.ico') { res.writeHead(200, { 'Content-Type': 'image/png' }); return res.end(ICONS['/icon-64.png']); }
 
