@@ -1,0 +1,14 @@
+{
+  "name": "quickdrop",
+  "version": "1.1.0",
+  "description": "快傳 QuickDrop：同網路下電腦與手機快速互傳檔案和文字",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -55,9 +55,13 @@ Get-CimInstance Win32_Process -Filter "Name='node.exe'" |
   ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 
 Write-Host "安裝到 $dest ..."
-New-Item -ItemType Directory -Force (Join-Path $dest 'public') | Out-Null
-Copy-Item (Join-Path $src 'server.js'), (Join-Path $src 'QuickDrop.vbs'), (Join-Path $src 'uninstall.ps1'), (Join-Path $src 'uninstall.bat') $dest -Force
-Copy-Item (Join-Path $src 'public\*') (Join-Path $dest 'public') -Force
+New-Item -ItemType Directory -Force $dest | Out-Null
+# replace the program folders completely so files removed in a new version don't linger
+foreach ($dir in 'lib', 'public') {
+  Remove-Item (Join-Path $dest $dir) -Recurse -Force -ErrorAction SilentlyContinue
+  Copy-Item (Join-Path $src $dir) (Join-Path $dest $dir) -Recurse -Force
+}
+Copy-Item (Join-Path $src 'server.js'), (Join-Path $src 'package.json'), (Join-Path $src 'QuickDrop.vbs'), (Join-Path $src 'uninstall.ps1'), (Join-Path $src 'uninstall.bat') $dest -Force
 & node (Join-Path $dest 'server.js') --make-icon (Join-Path $dest 'quickdrop.ico')
 
 $ws = New-Object -ComObject WScript.Shell

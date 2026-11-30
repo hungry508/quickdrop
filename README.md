@@ -91,11 +91,27 @@ irm https://raw.githubusercontent.com/hungry508/quickdrop/main/web-install.ps1 |
 
 ```
 .
-├── server.js               # HTTP 伺服器：API、檔案收發、SSE 即時推播、圖示產生
-├── public/
-│   ├── index.html          # 電腦和手機共用的介面（HTML + CSS + JS 單檔）
-│   └── manifest.webmanifest# 加到主畫面用的 Web App Manifest
-├── QuickDrop.vbs           # 啟動器：背景啟動伺服器，再用 Edge App 模式開視窗
+├── server.js                # 進入點：讀設定、啟動伺服器
+├── lib/                     # 伺服器（Node.js，CommonJS）
+│   ├── app.js               # createApp()：把下面的元件組成 http.Server
+│   ├── item-store.js        # class ItemStore：傳輸紀錄（記憶體 + JSON 檔），變更時發出事件
+│   ├── event-hub.js         # class EventHub：SSE 即時推播、在線裝置
+│   ├── routes.js            # 路由表與各 API 的處理函式
+│   ├── icons.js             # 用程式畫出 App 圖示（PNG / ICO）
+│   └── util.js              # 檔名清理、MIME、區網 IP 等小工具
+├── public/                  # 網頁（電腦和手機共用，ES modules）
+│   ├── index.html           # 版面
+│   ├── style.css            # 樣式（含深色模式）
+│   ├── app.js               # 進入點：把各模組接到畫面上
+│   ├── js/
+│   │   ├── feed.js          # class Feed：紀錄清單的顯示
+│   │   ├── upload-queue.js  # class UploadQueue：逐一上傳、進度條
+│   │   ├── connection.js    # class Connection：SSE 連線與重新連線
+│   │   ├── device.js        # 裝置判斷與 class Settings（記住的設定）
+│   │   └── util.js          # DOM / 格式化小工具
+│   └── manifest.webmanifest # 加到主畫面用的 Web App Manifest
+├── test/                    # 自動測試（node:test）
+├── QuickDrop.vbs            # 啟動器：背景啟動伺服器，再用 Edge App 模式開視窗
 ├── QuickDrop-Setup.cmd     # 單檔安裝程式（放在 Releases 給人下載）
 ├── web-install.ps1         # 線上安裝：下載最新版並執行 install.ps1
 ├── install.bat / .ps1      # 安裝程式
@@ -105,13 +121,28 @@ irm https://raw.githubusercontent.com/hungry508/quickdrop/main/web-install.ps1 |
 
 ## 開發
 
-直接執行伺服器：
+直接執行伺服器（不需要 `npm install`，沒有任何套件）：
 
 ```powershell
-node server.js
+npm start
 ```
 
-然後用瀏覽器開 `http://localhost:8765/`。可用環境變數調整：
+然後用瀏覽器開 `http://localhost:8765/`。
+
+執行自動測試（需要 Node.js 18 以上）：
+
+```powershell
+npm test
+```
+
+測試會在暫存資料夾啟動一個真的伺服器，檢查傳文字、傳檔案、下載、即時推播、檔名安全性等功能。
+
+### 架構
+
+- 伺服器：`ItemStore` 管資料，每次新增 / 刪除都會發出事件；`app.js` 把這些事件接到 `EventHub`，推播給所有開著的頁面。路由只需要呼叫 `store.add()`，不用知道推播的細節。
+- 網頁：`app.js` 建立 `Feed`、`UploadQueue`、`Connection`、`Settings`，再把按鈕和事件接上去。每個 class 只負責畫面的一塊。
+
+可用環境變數調整：
 
 | 變數 | 預設 | 說明 |
 | --- | --- | --- |
